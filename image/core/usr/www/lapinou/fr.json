@@ -241,7 +241,7 @@
   "badges.kind.url": "Appeler une adresse (Home Assistant…)",
   "badges.mood_random": "Une humeur au hasard",
   "badges.url_example": "http://192.168.1.10:8123/api/webhook/…",
-  "badges.url_help": "Le lapin envoie une requête GET à cette adresse (15 s au plus) et ignore la réponse. Pour Home Assistant : http://<home-assistant>:8123/api/webhook/<id>. Le mot de passe reste sur le lapin et n'est plus jamais affiché ; en https, le lapin vérifie le certificat du serveur.",
+  "badges.url_help": "Le lapin envoie une requête GET à cette adresse (15 s au plus) et ignore la réponse. Pour Home Assistant : http://<home-assistant>:8123/api/webhook/<id>. Le mot de passe reste sur le lapin et n'est plus jamais affiché ; en https, le lapin vérifie le certificat du serveur.",
   "badges.password_set": "Un mot de passe est enregistré pour cette action : laissez le champ vide pour le garder.",
   "badges.test": "Tester l'appel",
   "badges.tested": "Le serveur a répondu.",
