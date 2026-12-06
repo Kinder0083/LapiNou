@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: MIT -->
-<!-- LapiNou's home page on the rabbit (Task 12, R45): its status and quick controls, the settings and
-     the updates, and LapinLibre's page under "Avancé" (avance.html). Texts come from lapinou/fr.json
+<!-- LapiNou's home page on the rabbit (Task 12, R45): its status and quick controls, the settings,
+     the RFID tags (badges), the updates, and LapinLibre's page under "Avancé" (avance.html). Texts come from lapinou/fr.json
      (data-t), the script is lapinou/app.js; nothing comes from outside the rabbit. -->
 <html lang="fr">
 <head>
@@ -19,6 +19,7 @@
   <nav class="nav" data-t-label="nav.label">
     <a href="#accueil" data-nav="home" data-t="nav.home">Accueil</a>
     <a href="#reglages" data-nav="settings" data-t="nav.settings">Réglages</a>
+    <a href="#badges" data-nav="badges" data-t="nav.badges">Badges</a>
     <a href="#maj" data-nav="updates" data-t="nav.updates">Mises à jour</a>
     <a href="avance.html" data-t="nav.advanced">Avancé</a>
   </nav>
@@ -90,6 +91,11 @@
       <button type="button" role="tab" data-tab="maj" data-t="tab.maj">Mises à jour</button>
     </div>
     <div id="panel" class="panel" role="tabpanel"></div>
+  </section>
+
+  <section id="view-badges" class="view" data-view="badges" hidden>
+    <h1 class="page-title" data-t="badges.title">Badges</h1>
+    <div id="badges-panel" class="panel"></div>
   </section>
 </main>
 

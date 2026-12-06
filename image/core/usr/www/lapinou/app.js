@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // LapiNou's page on the rabbit (Task 12, R45): the home (status and quick controls), the settings'
-// tabs and the updates, over the rabbit's own programs (cgi-bin/lapinou/*, and LapinLibre's leds,
-// ears, tts, status and lapinlibre/status). No dependency and nothing from outside: the texts come
-// from fr.json, the rabbit from lapin.svg, put inline. Every value goes into the page as text
-// (textContent, attributes), never as HTML. Reads are GET, changes POST (form-encoded).
+// tabs, the badges (RFID tags) and the updates, over the rabbit's own programs (cgi-bin/lapinou/*,
+// and LapinLibre's leds, ears, tts, status, lapinlibre/status and the tags' rfid_* programs). No
+// dependency and nothing from outside: the texts come from fr.json, the rabbit from lapin.svg, put
+// inline. Every value goes into the page as text (textContent, attributes), never as HTML. Reads
+// are GET, changes POST (form-encoded).
 "use strict";
 
 (function () {
@@ -557,14 +558,340 @@
     }
   }
 
-  // --- views: #accueil, #reglages[/tab], #maj ---
+  // --- the badges (RFID tags), over LapinLibre's programs, as avance.html's "RFID tags" card ---
+  // Colour codes a tag can be given (rfid_rename), and the actions it can run: one of the API's
+  // endpoints (rfid_assign_karotz) or a URL request (rfid_assign_url).
+  const TAG_COLORS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "51"];
+  const TAG_KINDS = ["tts", "sound", "sound_control", "leds", "ears", "ears_reset", "ears_random", "sleep", "wakeup",
+    "snapshot", "apps/clock", "apps/moods", "stories", "url"];
+  const LEARN_SECONDS = 120;
+
+  const badges = {
+    ends: 0, timer: 0, tick: 0, current: null, ui: null,
+
+    // Builds the view once; then each visit refreshes the list and the rabbit's learning time.
+    open() {
+      if (!badges.ui) badges.build();
+      else badges.learning(badges.ends);
+      badges.refresh();
+      badges.sync();
+    },
+    leave() {
+      clearInterval(badges.timer);
+      badges.timer = 0;
+    },
+
+    build() {
+      const u = {};
+      badges.ui = u;
+      u.result = el("p", { class: "result", "aria-live": "polite" });
+      u.state = el("p", { class: "learn-state" });
+      u.learn = el("button", { type: "button", class: "button", onclick: (ev) => run(ev.currentTarget, u.result, async () => {
+        await call("rfid_start_record", {});
+        badges.learning(Date.now() + LEARN_SECONDS * 1000);
+        badges.sync();
+        return t("badges.learn_started");
+      }) }, t("badges.learn"));
+      u.stop = el("button", { type: "button", class: "button danger", hidden: true,
+        onclick: (ev) => run(ev.currentTarget, u.result, async () => {
+          await call("rfid_stop_record", {});
+          badges.learning(0);
+          badges.refresh();
+          return t("badges.learn_stopped");
+        }) }, t("badges.stop"));
+      u.list = el("ul", { class: "badge-list" });
+      u.editor = badges.buildEditor();
+      const clear = el("button", { type: "button", class: "button quiet", onclick: (ev) => {
+        if (!window.confirm(t("badges.clear_confirm"))) return;
+        run(ev.currentTarget, u.result, async () => {
+          await call("clear_rfid", {});
+          badges.close();
+          badges.refresh();
+          return t("badges.cleared");
+        });
+      } }, t("badges.clear"));
+      $("badges-panel").replaceChildren(
+        el("p", { class: "intro" }, t("badges.intro")), u.state,
+        el("div", { class: "actions" }, u.learn, u.stop,
+          el("button", { type: "button", class: "button quiet", onclick: () => badges.refresh() }, t("badges.refresh"))),
+        el("p", { class: "note" }, t("badges.learn_help")), u.result,
+        el("h3", null, t("badges.list")), u.list, u.editor, el("div", { class: "actions" }, clear));
+      badges.learning(0);
+    },
+
+    // The countdown: learning ends at `until` (ms, 0 when off). Meanwhile the list and the rabbit's
+    // own time left are read again every 3 s, so another browser or a reload shows the same.
+    learning(until) {
+      const u = badges.ui;
+      badges.ends = until;
+      clearInterval(badges.timer);
+      badges.timer = 0;
+      const tick = () => {
+        const left = Math.round((badges.ends - Date.now()) / 1000);
+        const on = left > 0;
+        u.state.textContent = on ? t("badges.learning_on", { s: left }) : t("badges.learning_off");
+        u.state.classList.toggle("on", on);
+        u.learn.hidden = on;
+        u.stop.hidden = !on;
+        u.editorLearning.hidden = !on;
+        if (!on && badges.timer) {
+          badges.leave();
+          badges.refresh();
+        } else if (on && ++badges.tick % 3 === 0) {
+          badges.refresh();
+          badges.sync();
+        }
+      };
+      if (until) badges.timer = setInterval(tick, 1000);
+      tick();
+    },
+    async sync() {
+      try {
+        const s = await call("lapinlibre/status", null);
+        const left = parseInt(s.learning_left, 10) || 0;
+        const until = left > 0 ? Date.now() + left * 1000 : 0;
+        if ((until === 0) !== (badges.ends === 0) || Math.abs(until - badges.ends) > 2000) badges.learning(until);
+      } catch (e) { /* the countdown goes on as it was */ }
+    },
+
+    async refresh() {
+      const u = badges.ui;
+      let tags;
+      try {
+        tags = (await call("rfid_list_ext", null)).tags || [];
+      } catch (e) {
+        say(u.result, e.message, false);
+        return;
+      }
+      u.list.replaceChildren(...tags.map((tag) => el("li", { class: "badge" },
+        el("div", null, el("strong", null, tag.name || t("badges.noname")), " ", el("code", null, tag.id),
+          el("br"), [String(tag.type_name || "").toLowerCase(), badges.colorName(tag.color), badges.actionName(tag)]
+            .filter(Boolean).join(" · ")),
+        el("button", { type: "button", class: "button quiet", onclick: () => badges.edit(tag) }, t("badges.edit")))));
+      if (!tags.length) u.list.append(el("li", { class: "note" }, t("badges.empty")));
+      if (badges.current && !tags.some((x) => x.id === badges.current.id)) badges.close();
+    },
+    colorName(code) {
+      return TAG_COLORS.includes(String(code)) ? t("badges.color." + code) : "";
+    },
+    actionName(tag) {
+      if (String(tag.cmd) === "0") return t("badges.act.none");
+      if (tag.cmd_name === "URL") return t("badges.act.url");
+      return t("badges.act.karotz");
+    },
+
+    // --- the editor of one badge ---
+    buildEditor() {
+      const u = badges.ui;
+      const field = (label, input, wide) => el("div", { class: "field" + (wide ? " wide" : "") },
+        el("label", { for: input.id }, t(label)), input);
+      u.title = el("h3", null);
+      u.editorLearning = el("p", { class: "note", hidden: true }, t("badges.editor_learning"));
+      u.name = el("input", { type: "text", id: "b-name", maxlength: "64", autocomplete: "off" });
+      u.color = el("select", { id: "b-color" }, el("option", { value: "" }, t("badges.color_same")),
+        ...TAG_COLORS.map((c) => el("option", { value: c }, t("badges.color." + c))));
+      u.kind = el("select", { id: "b-kind", onchange: () => badges.showKind() }, el("option", { value: "" }, t("badges.kind_choose")),
+        ...TAG_KINDS.map((k) => el("option", { value: k }, t("badges.kind." + k.replace("/", "_")))));
+      u.tts = el("input", { type: "text", id: "b-tts", maxlength: "1000", autocomplete: "off" });
+      u.sound = el("select", { id: "b-sound" });
+      u.led = el("input", { type: "color", id: "b-led", value: "#ff0000" });
+      u.pulse = el("input", { type: "checkbox", id: "b-pulse" });
+      u.left = el("input", { type: "number", id: "b-left", min: "0", max: "16", value: "0", inputmode: "numeric" });
+      u.right = el("input", { type: "number", id: "b-right", min: "0", max: "16", value: "0", inputmode: "numeric" });
+      u.mood = el("select", { id: "b-mood" });
+      u.story = el("select", { id: "b-story" });
+      u.url = el("input", { type: "text", id: "b-url", inputmode: "url", spellcheck: "false", autocapitalize: "off",
+        placeholder: t("badges.url_example") });
+      u.user = el("input", { type: "text", id: "b-user", autocomplete: "off", spellcheck: "false", autocapitalize: "off" });
+      u.password = el("input", { type: "password", id: "b-password", autocomplete: "new-password" });
+      u.passwordSet = el("p", { class: "note", hidden: true }, t("badges.password_set"));
+      u.answer = el("pre", { class: "log", hidden: true });
+      const kind = (name, ...kids) => el("div", { class: "fields kind", "data-kind": name, hidden: true }, ...kids);
+      u.kinds = [
+        kind("tts", field("badges.f.text", u.tts, true)),
+        kind("sound", field("badges.f.sound", u.sound, true)),
+        kind("leds", field("badges.f.led", u.led), el("div", { class: "field" },
+          el("label", { class: "switch" }, u.pulse, t("badges.f.pulse")))),
+        kind("ears", field("badges.f.left", u.left), field("badges.f.right", u.right)),
+        kind("apps/moods", field("badges.f.mood", u.mood, true)),
+        kind("stories", field("badges.f.story", u.story, true)),
+        kind("url", field("badges.f.url", u.url, true), field("badges.f.user", u.user), field("badges.f.password", u.password),
+          el("p", { class: "note wide" }, t("badges.url_help")), u.passwordSet,
+          el("div", { class: "actions wide" }, el("button", { type: "button", class: "button quiet",
+            onclick: (ev) => run(ev.currentTarget, u.result, () => badges.testUrl()) }, t("badges.test"))), u.answer),
+      ];
+      const button = (label, cls, fn) => el("button", { type: "button", class: "button" + (cls ? " " + cls : ""),
+        onclick: (ev) => run(ev.currentTarget, u.result, fn) }, t(label));
+      return el("div", { class: "editor", hidden: true }, u.title, u.editorLearning,
+        el("div", { class: "fields" }, field("badges.f.name", u.name), field("badges.f.color", u.color)),
+        el("div", { class: "actions" }, button("badges.rename", "", () => badges.rename())),
+        el("div", { class: "fields" }, field("badges.f.kind", u.kind, true)), ...u.kinds,
+        el("div", { class: "actions" },
+          button("badges.assign", "", () => badges.assign()),
+          button("badges.unassign", "quiet", async () => {
+            await call("rfid_unassign", { tag: badges.current.id });
+            badges.refresh();
+            return t("badges.unassigned");
+          }),
+          button("badges.forget", "danger", async () => {
+            if (!window.confirm(t("badges.forget_confirm"))) return "";
+            await call("rfid_delete", { tag: badges.current.id });
+            badges.close();
+            badges.refresh();
+            return t("badges.forgotten");
+          }),
+          el("button", { type: "button", class: "button quiet", onclick: () => badges.close() }, t("badges.close"))));
+    },
+
+    edit(tag) {
+      const u = badges.ui;
+      badges.current = tag;
+      u.editor.hidden = false;
+      u.title.textContent = (tag.name || t("badges.noname")) + " (" + tag.id + ")";
+      u.name.value = tag.name || "";
+      u.color.value = TAG_COLORS.includes(String(tag.color)) ? String(tag.color) : "";
+      say(u.result, "", true);
+      u.editor.scrollIntoView({ block: "nearest" });
+      badges.loadAction(tag.id);
+    },
+    close() {
+      badges.current = null;
+      if (badges.ui) badges.ui.editor.hidden = true;
+    },
+
+    // Fills the action's fields with what the rabbit stores for the tag (lapinlibre/tag_action):
+    // the endpoint and its query, or the URL and user (a stored password is never sent back).
+    async loadAction(id) {
+      const u = badges.ui;
+      u.kind.value = "";
+      u.tts.value = u.url.value = u.user.value = u.password.value = "";
+      u.passwordSet.hidden = u.answer.hidden = true;
+      let a = {};
+      try { a = await call("lapinlibre/tag_action", { tag: id }, "GET"); } catch (e) { a = {}; }
+      if (!badges.current || badges.current.id !== id) return;
+      let kind = "";
+      if (a.cmd === "3") kind = "url";
+      else if (a.cmd === "5" && TAG_KINDS.includes(a.endpoint)) kind = a.endpoint;
+      u.kind.value = kind;
+      await badges.showKind();
+      if (kind === "url") {
+        u.url.value = a.url || "";
+        u.user.value = a.user || "";
+        u.passwordSet.hidden = a.password_set !== "1";
+        return;
+      }
+      const q = new URLSearchParams(a.query || "");
+      if (kind === "tts") u.tts.value = q.get("text") || "";
+      else if (kind === "sound" && q.get("id")) u.sound.value = q.get("id");
+      else if (kind === "leds") {
+        if (/^[0-9A-Fa-f]{6}$/.test(q.get("color") || "")) u.led.value = "#" + q.get("color").toLowerCase();
+        u.pulse.checked = q.get("pulse") === "1";
+      } else if (kind === "ears") {
+        u.left.value = q.get("left") || "0";
+        u.right.value = q.get("right") || "0";
+      } else if (kind === "apps/moods") u.mood.value = q.get("id") || "";
+      else if (kind === "stories" && q.get("id")) u.story.value = q.get("id");
+    },
+
+    // Shows the chosen action's fields, and fills its list.
+    async showKind() {
+      const u = badges.ui;
+      const kind = u.kind.value;
+      u.kinds.forEach((k) => { k.hidden = k.dataset.kind !== kind; });
+      const fill = async (select, path, key, label, first) => {
+        let items = [];
+        try { items = (await call(path, null))[key] || []; } catch (e) { items = []; }
+        const chosen = select.value;
+        select.replaceChildren(...(first ? [el("option", { value: "" }, t(first))] : []),
+          ...items.map((x) => el("option", { value: x.id }, x[label] || x.id)));
+        select.value = chosen;
+        if (select.selectedIndex < 0 && select.options.length) select.selectedIndex = 0;
+      };
+      if (kind === "sound") await fill(u.sound, "sound_list", "sounds", "id");
+      else if (kind === "apps/moods") await fill(u.mood, "moods_list", "moods", "text", "badges.mood_random");
+      else if (kind === "stories") await fill(u.story, "stories_list", "stories", "name");
+    },
+
+    // The query of an action on the rabbit, from its fields, or null when one is missing.
+    query(kind) {
+      const u = badges.ui;
+      const ear = (input) => String(Math.min(16, Math.max(0, parseInt(input.value, 10) || 0)));
+      switch (kind) {
+        case "tts": return u.tts.value.trim() ? { text: u.tts.value.trim() } : null;
+        case "sound": return u.sound.value ? { id: u.sound.value } : null;
+        case "sound_control": return { cmd: "stop" };
+        case "leds": {
+          const q = { color: u.led.value.replace("#", "").toUpperCase() };
+          if (u.pulse.checked) q.pulse = "1";
+          return q;
+        }
+        case "ears": return { left: ear(u.left), right: ear(u.right) };
+        case "apps/moods": return u.mood.value ? { id: u.mood.value } : {};
+        case "stories": return u.story.value ? { id: u.story.value } : null;
+        default: return {};
+      }
+    },
+    urlFields() {
+      const u = badges.ui;
+      const f = { url: u.url.value.trim() };
+      if (u.user.value || u.password.value) {
+        f.user = u.user.value;
+        f.password = u.password.value;
+      }
+      return f;
+    },
+
+    async rename() {
+      const f = { tag: badges.current.id, name: badges.ui.name.value.trim() };
+      if (badges.ui.color.value) f.color = badges.ui.color.value;
+      await call("rfid_rename", f);
+      badges.refresh();
+      return t("badges.renamed");
+    },
+    async assign() {
+      const u = badges.ui;
+      const kind = u.kind.value;
+      if (!kind) throw new Error(t("badges.kind_missing"));
+      if (kind === "url") {
+        const f = Object.assign({ tag: badges.current.id }, badges.urlFields());
+        if (!f.url) throw new Error(t("badges.url_missing"));
+        await call("rfid_assign_url", f);
+        u.password.value = "";
+        badges.refresh();
+        badges.loadAction(badges.current.id);
+        return t("badges.assigned");
+      }
+      const q = badges.query(kind);
+      if (!q) throw new Error(t("badges.details_missing"));
+      const text = new URLSearchParams(q).toString();
+      await call("rfid_assign_karotz", { tag: badges.current.id, url: btoa("/cgi-bin/" + kind + (text ? "?" + text : "")) });
+      badges.refresh();
+      return t("badges.assigned");
+    },
+    async testUrl() {
+      const u = badges.ui;
+      const f = badges.urlFields();
+      if (!f.url) throw new Error(t("badges.url_missing"));
+      if (badges.current) f.tag = badges.current.id;
+      u.answer.hidden = true;
+      const r = await call("rfid_test_url", f);
+      u.answer.textContent = String(r.msg || "") || t("badges.test_empty");
+      u.answer.hidden = false;
+      return t("badges.tested");
+    },
+  };
+
+  // --- views: #accueil, #reglages[/tab], #maj, #badges ---
   function route() {
     const hash = location.hash.replace(/^#/, "");
     const [view, tab] = hash.split("/");
     const settings = view === "reglages" || view === "maj";
-    $("view-home").hidden = settings;
+    const tags = view === "badges";
+    $("view-home").hidden = settings || tags;
     $("view-settings").hidden = !settings;
-    const current = view === "maj" ? "updates" : settings ? "settings" : "home";
+    $("view-badges").hidden = !tags;
+    if (tags) badges.open(); else badges.leave();
+    const current = view === "maj" ? "updates" : settings ? "settings" : tags ? "badges" : "home";
     document.querySelectorAll("[data-nav]").forEach((a) => {
       if (a.dataset.nav === current) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });

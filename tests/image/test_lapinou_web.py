@@ -786,14 +786,25 @@ class FilesTest(unittest.TestCase):
         made += [f"ears.{e}" for e in re.findall(r"(\w+): \[\d+, \d+\]", script)]
         made += [f"mode.{m}" for m in ("server", "cloud", "none")]
         made += [f"link.{s}" for s in ("connected", "connecting", "disconnected", "disabled", "absent")]
+        colors = re.search(r"TAG_COLORS = \[([^\]]*)\]", script)
+        kinds = re.search(r"TAG_KINDS = \[([^\]]*)\]", script)
+        self.assertTrue(colors and kinds, "the badges' colours and actions")
+        made += [f"badges.color.{c}" for c in re.findall(r'"(\d+)"', colors.group(1))]
+        made += [f"badges.kind.{k.replace('/', '_')}" for k in re.findall(r'"([a-z_/]+)"', kinds.group(1))]
+        self.assertEqual(len(re.findall(r'"([a-z_/]+)"', kinds.group(1))), 14)
         self.assertEqual(sorted(set(made) - set(texts)), [])
         # The tabs of the brief, the quick controls, and the old page kept under "Avancé".
         for tab in ("etat", "reseau", "mqtt", "serveur", "cloud", "voix", "securite", "maj"):
             self.assertIn(f'data-tab="{tab}"', page)
         self.assertIn('href="avance.html"', page)
+        # The badges (RFID tags) on LapiNou's page, over LapinLibre's programs.
+        self.assertIn('href="#badges"', page)
+        self.assertIn('id="view-badges"', page)
         for path in ("lapinou/status", "lapinou/conf_get", "lapinou/conf_set", "lapinou/secret_set", "lapinou/test",
                      "lapinou/ota", "lapinou/restart", "lapinou/volume", "lapinou/press", "lapinlibre/status", "leds", "ears",
-                     "tts"):
+                     "tts", "rfid_start_record", "rfid_stop_record", "rfid_list_ext", "rfid_rename", "rfid_assign_karotz",
+                     "rfid_assign_url", "rfid_test_url", "rfid_unassign", "rfid_delete", "clear_rfid",
+                     "lapinlibre/tag_action", "sound_list", "moods_list", "stories_list"):
             self.assertRegex(script, rf'"{re.escape(path)}"', path)
 
     def test_old_page_moved_unchanged(self):

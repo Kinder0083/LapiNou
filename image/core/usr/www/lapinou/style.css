@@ -199,6 +199,27 @@ input:read-only { background: var(--ln-cloud); }
   background: var(--ln-sky); font: var(--ln-step--1)/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap;
 }
 
+/* --- the badges --- */
+.panel h3 { margin: 22px 0 8px; font-size: var(--ln-step-1); font-weight: 900; }
+.panel .note { margin: 8px 0 0; font-size: var(--ln-step--1); color: var(--ln-ink-soft); max-width: 62ch; }
+.learn-state { margin: 0; font-weight: 800; }
+.learn-state.on { padding: 10px 14px; border-radius: var(--ln-radius-field); background: var(--ln-warn-bg); color: var(--ln-warn-ink); }
+.badge-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.badge {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 14px; border-radius: var(--ln-radius-field); background: var(--ln-cloud); overflow-wrap: anywhere;
+}
+.badge code { font-size: var(--ln-step--1); color: var(--ln-ink-soft); }
+.editor {
+  margin-top: 18px; padding: 16px; border-radius: var(--ln-radius-field);
+  border: var(--ln-border) dashed var(--ln-ink);
+}
+.editor h3 { margin-top: 0; overflow-wrap: anywhere; }
+.editor .fields { margin-top: 14px; }
+.editor .actions { margin-top: 14px; }
+.wide { grid-column: 1 / -1; }
+input[type="color"] { width: 72px; height: 44px; padding: 2px; border: var(--ln-border) solid var(--ln-ink); border-radius: var(--ln-radius-field); background: var(--ln-paper); }
+
 /* --- wider screens --- */
 @media (min-width: 760px) {
   .hero { grid-template-columns: 260px 1fr; gap: 36px; }
