@@ -635,7 +635,7 @@ wheels = [
 
 [[package]]
 name = "lapinou"
-version = "0.3.9"
+version = "0.3.10"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
