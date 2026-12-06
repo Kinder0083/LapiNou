@@ -642,7 +642,8 @@
           badges.sync();
         }
       };
-      if (until) badges.timer = setInterval(tick, 1000);
+      // Only while the view shows: a reply that lands after leaving it starts no timer (open() does).
+      if (until && !$("view-badges").hidden) badges.timer = setInterval(tick, 1000);
       tick();
     },
     async sync() {
@@ -729,8 +730,11 @@
         el("div", { class: "actions" },
           button("badges.assign", "", () => badges.assign()),
           button("badges.unassign", "quiet", async () => {
-            await call("rfid_unassign", { tag: badges.current.id });
+            const id = badges.current.id;
+            await call("rfid_unassign", { tag: id });
+            badges.named("");
             badges.refresh();
+            badges.loadAction(id);
             return t("badges.unassigned");
           }),
           button("badges.forget", "danger", async () => {
@@ -753,6 +757,14 @@
       say(u.result, "", true);
       u.editor.scrollIntoView({ block: "nearest" });
       badges.loadAction(tag.id);
+    },
+    // The editor's name after a change that the rabbit has taken.
+    named(name) {
+      const u = badges.ui;
+      if (!badges.current) return;
+      badges.current.name = name;
+      u.name.value = name;
+      u.title.textContent = (name || t("badges.noname")) + " (" + badges.current.id + ")";
     },
     close() {
       badges.current = null;
@@ -845,6 +857,7 @@
       const f = { tag: badges.current.id, name: badges.ui.name.value.trim() };
       if (badges.ui.color.value) f.color = badges.ui.color.value;
       await call("rfid_rename", f);
+      badges.named(f.name);
       badges.refresh();
       return t("badges.renamed");
     },
@@ -858,7 +871,7 @@
         await call("rfid_assign_url", f);
         u.password.value = "";
         badges.refresh();
-        badges.loadAction(badges.current.id);
+        badges.loadAction(f.tag);
         return t("badges.assigned");
       }
       const q = badges.query(kind);

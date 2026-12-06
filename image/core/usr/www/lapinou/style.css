@@ -200,8 +200,8 @@ input:read-only { background: var(--ln-cloud); }
 }
 
 /* --- the badges --- */
-.panel h3 { margin: 22px 0 8px; font-size: var(--ln-step-1); font-weight: 900; }
-.panel .note { margin: 8px 0 0; font-size: var(--ln-step--1); color: var(--ln-ink-soft); max-width: 62ch; }
+#badges-panel h3 { margin: 22px 0 8px; font-size: var(--ln-step-1); font-weight: 900; }
+#badges-panel .note { margin: 8px 0 0; font-size: var(--ln-step--1); color: var(--ln-ink-soft); max-width: 62ch; }
 .learn-state { margin: 0; font-weight: 800; }
 .learn-state.on { padding: 10px 14px; border-radius: var(--ln-radius-field); background: var(--ln-warn-bg); color: var(--ln-warn-ink); }
 .badge-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -214,7 +214,7 @@ input:read-only { background: var(--ln-cloud); }
   margin-top: 18px; padding: 16px; border-radius: var(--ln-radius-field);
   border: var(--ln-border) dashed var(--ln-ink);
 }
-.editor h3 { margin-top: 0; overflow-wrap: anywhere; }
+#badges-panel .editor h3 { margin-top: 0; overflow-wrap: anywhere; }
 .editor .fields { margin-top: 14px; }
 .editor .actions { margin-top: 14px; }
 .wide { grid-column: 1 / -1; }
