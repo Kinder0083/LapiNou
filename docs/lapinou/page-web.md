@@ -2,7 +2,7 @@
 # La page web du lapin
 
 `http://<lapin>/` est la page LapiNou (Tâche 12) : l'accueil (état et commandes rapides), les
-réglages, les mises à jour, et l'ancienne page LapinLibre sous « Avancé » (`avance.html`, inchangée,
+réglages, les badges, les mises à jour, et l'ancienne page LapinLibre sous « Avancé » (`avance.html`, inchangée,
 avec ses programmes `cgi-bin/*`). Le style est décrit dans `design.md`.
 
 ## Fichiers
@@ -91,6 +91,27 @@ existant passe par la connexion de httpd, sans appui. Le nouveau mot de passe es
 `network.hostname`, `network.wifi_ssid` et `wifi_password` (`wpa.conf` ; ni `"` ni `\`, message
 clair), `network.ip`, `netmask`, `gateway`, `dns` (`network.conf`). Après l'enregistrement d'un
 onglet, la page relance le démon concerné.
+
+## Badges
+
+Vue « Badges » (`#badges`) : les badges RFID du Karotz, comme la carte « RFID tags » de
+`avance.html`, en français. Elle n'a pas de programme à elle : elle appelle ceux de LapinLibre
+(`docs/web-api.md`, « RFID tags »), donc les mêmes règles et le même magasin
+(`/usr/etc/conf/web/tags`).
+
+- Apprendre (`rfid_start_record`, 2 min au plus) et arrêter (`rfid_stop_record`). Le compte à
+  rebours suit `learning_left` de `lapinlibre/status`, relu toutes les 3 s avec la liste : une page
+  rechargée ou un autre navigateur montrent le même. La minuterie s'arrête quand on quitte la vue.
+- La liste (`rfid_list_ext`) : nom, identifiant, type, couleur, action en mots.
+- Pour un badge : nom et couleur (`rfid_rename`) ; l'action relue par `lapinlibre/tag_action` ;
+  une des 14 actions (`rfid_assign_karotz` avec `/cgi-bin/<programme>?<requête>` en base64, ou
+  `rfid_assign_url`), les listes de sons, humeurs et histoires venant de `sound_list`,
+  `moods_list`, `stories_list` ; tester l'appel (`rfid_test_url`, la réponse s'affiche) ; retirer
+  l'action (`rfid_unassign`) ; oublier le badge (`rfid_delete`, après confirmation).
+- Oublier tous les badges (`clear_rfid`, après confirmation).
+
+Un mot de passe d'appel n'est jamais renvoyé : la page dit seulement qu'il en existe un, et un
+champ laissé vide le garde.
 
 ## Mises à jour
 

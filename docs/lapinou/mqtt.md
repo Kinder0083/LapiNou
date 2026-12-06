@@ -304,8 +304,8 @@ lapinou-mqtt (« Parler », « Jouer un son », « Prendre une photo », « Veil
 | Lapinou : briefing au réveil, script « briefing du matin » | à la sortie de veille entre 5 h et 11 h (une fois par jour) : date, température dehors, météo du jour, pluie et gel |
 | Lapinou : badges, scripts « radio » et « mode nuit » | les badges du lapin appellent Home Assistant (voir ci-dessous) |
 
-Un badge qui commande Home Assistant : sur la page du lapin (Badges), apprendre le badge puis
-lui donner l'action « requête URL » vers un webhook de Home Assistant,
+Un badge qui commande Home Assistant : sur la page du lapin, vue « Badges », apprendre le badge,
+puis « Modifier » et lui donner l'action « Appeler une adresse » vers un webhook de Home Assistant,
 `http://<home-assistant>:8123/api/webhook/lapinou_badge_radio` (radio dans la chambre et sur le
 lapin, ou arrêt si elle joue), `…/lapinou_badge_nuit` (radio coupée, « Bonne nuit », le lapin
 s'endort) ou `…/lapinou_badge_briefing`. Le badge a une action : le lapin joue son petit son au
